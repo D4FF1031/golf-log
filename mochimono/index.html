@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ゴルフ持ち物チェッカー</title>
+<meta name="theme-color" content="#1d5e36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="ゴルフのラウンド前に使う、繰り返し使える持ち物チェックリストのアプリ風ページ。季節(春秋・夏・冬)と天気(晴れ・雨・風・朝冷える)を選ぶと必要な持ち物が足され、前日にまとめて準備する前提で、荷物にまとめるものと身につけるものの2つに分かれた項目を大きなボタンでタップしてチェックする。チェックが進むとフェアウェイ上のボールがピンに近づく。季節や天気の条件付きで自分の持ち物を追加でき、メモとリセットもある。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 朝の駐車場で片手で使う、静かで迷わない道具
+   IDEA: スコアカードとティーグラウンドの看板
+   PICTURE: フェアウェイの帯をボールがピンへ進む進捗表示
+   COLOUR and TYPE: 芝の深緑・白・ピンフラッグの赤 / Zen Kaku Gothic New
+   LAYOUT: 1カラム、上に進捗、下に条件と3グループのリスト */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f3,#0d1611);--card:light-dark(#fff,#15211a);--ink:light-dark(#13251a,#e8f0ea);--mut:light-dark(#5b6d61,#9db3a4);--green:light-dark(#1d5e36,#2f8a52);--turf:light-dark(#2e7d4a,#256b3e);--line:light-dark(#dfe6dc,#24352a);--red:#e23b2e;--on:light-dark(#e6f2e9,#1b3324)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 48px}
+button,input,select,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h2{font-size:18px;margin:0;font-weight:900}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--green);color:#fff;padding:22px 16px 26px}
+.top .in{max-width:640px;margin:0 auto}
+.top h1{font-size:clamp(26px,7vw,36px);line-height:1.1;margin:0 0 4px;font-weight:900}
+.top p{margin:0;opacity:.85;font-size:14px}
+.course{position:relative;height:74px;margin-top:18px;border-radius:40px;background:repeating-linear-gradient(90deg,#3b9a5c 0 34px,#348f54 34px 68px);box-shadow:inset 0 -6px 0 rgba(0,0,0,.15)}
+.green{position:absolute;right:6px;top:7px;width:96px;height:60px;border-radius:50%;background:#5bbf7c;box-shadow:inset 0 -5px 0 rgba(0,0,0,.12)}
+.cup{position:absolute;right:46px;top:44px;width:12px;height:6px;border-radius:50%;background:#0b2414}
+.flag{position:absolute;right:51px;top:6px;width:2px;height:41px;background:#fff}
+.flag::after{content:"";position:absolute;left:2px;top:0;border-left:22px solid var(--red);border-top:8px solid transparent;border-bottom:8px solid transparent}
+.ball{position:absolute;top:26px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 40%,#dfe4e0 75%,#b9c2bc);box-shadow:0 4px 4px rgba(0,0,0,.3);transition:left .6s cubic-bezier(.3,1.3,.5,1);left:14px}
+.count{display:flex;align-items:baseline;gap:8px;margin-top:14px}
+.count b{font-size:clamp(34px,10vw,48px);line-height:1;font-variant-numeric:tabular-nums}
+.count span{font-size:15px;opacity:.9}
+</style>
+<header class="top"><div class="in">
+  <h1>ゴルフ持ち物チェッカー</h1>
+  <p id="sub">前日にまとめて準備。季節と天気を選んで、上から順にタップ</p>
+  <div class="course" aria-hidden="true"><div class="green"></div><div class="cup"></div><div class="flag"></div><div class="ball" id="ball"></div></div>
+  <div class="count"><b id="done">0</b><span id="total">/ 0 準備できた</span></div>
+</div></header>
+
+<div class="wrap">
+
+<style>
+.cond{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:-14px;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.lab{font-size:13px;color:var(--mut);margin:0 0 6px;font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.opt{min-height:44px;padding:8px 14px;border-radius:22px;border:1.5px solid var(--line);background:transparent;font-weight:700;cursor:pointer}
+.opt[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+</style>
+<section class="cond" aria-label="条件">
+  <p class="lab">季節</p>
+  <div class="seg" id="season"></div>
+  <p class="lab">天気(いくつでも)</p>
+  <div class="chips" id="wx"></div>
+</section>
+
+<style>
+.grp{margin-top:26px}
+.gh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;padding:0 4px}
+.gh small{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.list{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.it{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;cursor:pointer}
+li:first-child .it{border-top:0}
+.it[aria-checked=true]{background:var(--on)}
+.box{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--turf);display:grid;place-items:center;transition:background .15s}
+.it[aria-checked=true] .box{background:var(--turf)}
+.it[aria-checked=true] .box::after{content:"";width:8px;height:14px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-2px) rotate(45deg)}
+.tx{flex:1}
+.tx em{display:block;font-style:normal;font-size:13px;color:var(--mut);line-height:1.35}
+.it[aria-checked=true] .tx>span{color:var(--mut);text-decoration:line-through}
+.tag{flex:none;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--line);color:var(--ink);white-space:nowrap}
+.tag.rain{background:#d6e6fb;color:#1c4f8f}.tag.winter,.tag.cold{background:#e2e7f5;color:#33427a}.tag.summer,.tag.sun{background:#fde8c8;color:#8a4b06}.tag.wind{background:#e5ecee;color:#35545c}.tag.mid{background:#e7f1df;color:#3d6420}.tag.my{background:#f6dcdc;color:#8c2a22}
+.del{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--mut);font-size:20px;cursor:pointer;border-radius:50%}
+</style>
+<main id="groups"></main>
+
+<style>
+.box2{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:26px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.row input{flex:1 1 180px;min-height:44px;font-size:16px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.row select{min-height:44px;font-size:16px;padding:8px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg)}
+.btn{min-height:44px;padding:8px 18px;border-radius:22px;border:0;background:var(--green);color:#fff;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.btn.warn{background:var(--red)}
+textarea{width:100%;min-height:88px;margin-top:8px;font-size:16px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);resize:vertical}
+.ask{display:none;margin-top:10px;font-size:14px}
+.ask.on{display:block}
+.foot{color:var(--mut);font-size:13px;margin-top:20px;padding:0 4px}
+</style>
+<section class="box2">
+  <h2>自分の持ち物を追加</h2>
+  <p class="foot" style="margin:6px 0 0;padding:0">「いつも」以外を選ぶと、その季節・天気のときだけ表示されます。</p>
+  <div class="row">
+    <input id="newT" placeholder="例:メガネ、常備薬" aria-label="追加する持ち物">
+    <select id="newG" aria-label="分類"><option value="pack">荷物</option><option value="wear">身につける</option></select>
+    <select id="newC" aria-label="使う条件"><option value="base">いつも</option><option value="mid">春秋</option><option value="summer">夏</option><option value="winter">冬</option><option value="sun">晴れ</option><option value="rain">雨</option><option value="wind">風</option><option value="cold">朝冷える</option></select>
+    <button class="btn" id="add">追加</button>
+  </div>
+</section>
+
+<section class="box2">
+  <h2>今回のメモ</h2>
+  <textarea id="memo" placeholder="コース名、スタート時間、ドレスコードなど"></textarea>
+</section>
+
+<section class="box2">
+  <h2>次のラウンドに向けて</h2>
+  <p class="foot" style="margin:6px 0 0;padding:0">チェックだけ外します。季節・天気・追加した持ち物・メモは残ります。</p>
+  <div class="row"><button class="btn ghost" id="reset">チェックをリセット</button></div>
+  <div class="ask" id="ask">本当にリセットしますか?
+    <div class="row"><button class="btn warn" id="yes">リセットする</button><button class="btn ghost" id="no">やめる</button></div>
+  </div>
+</section>
+
+<p class="foot">チェック内容はこのスマホのブラウザにだけ保存されます。ブラウザのデータを消すと消えることがあります。</p>
+</div>
+
+<script>
+{
+const G={pack:['荷物にまとめる','バッグに入れて車に積むもの'],wear:['身につける','着ていく・ポケットに入れるもの']};
+const TAG={summer:'夏',winter:'冬',mid:'春秋',rain:'雨',wind:'風',cold:'冷え',sun:'晴れ',my:'追加'};
+const SEASONS=[['mid','春秋'],['summer','夏'],['winter','冬']];
+const WX=[['sun','晴れ'],['rain','雨'],['wind','風'],['cold','朝冷える']];
+const I=[
+['clubs','pack','base','クラブ(14本以内)とヘッドカバー'],
+['balls','pack','base','ボール','なくす前提で多めに'],
+['tees','pack','base','ティー(ロング・ショート)'],
+['marker','pack','base','マーカーとグリーンフォーク'],
+['glove','pack','base','グローブ','予備も1枚'],
+['towel','pack','base','タオル'],
+['pouch','pack','base','カートに持ち込むポーチ'],
+['shoes','pack','base','ゴルフシューズ'],
+['change','pack','base','着替え(下着・靴下)','風呂上がり用'],
+['bag','pack','base','ビニール袋','濡れ物・汚れ物入れ'],
+['drink','pack','base','飲み物'],
+['shirt','wear','base','襟・袖付きのシャツ','ドレスコードを確認'],
+['pants','wear','base','パンツとベルト'],
+['cap','wear','base','帽子'],
+['wallet','wear','base','財布(現金・カード)'],
+['license','wear','base','運転免許証'],
+['phone','wear','base','スマホ'],
+['shirt2','pack','summer','替えのシャツ','汗をかいたら昼に着替え'],
+['towel2','pack','summer','汗拭きタオルを追加'],
+['salt','pack','summer','塩分タブレット・経口補水'],
+['cool','pack','summer','ネッククーラー・冷感タオル'],
+['ice','pack','summer','凍らせた飲み物'],
+['hyono','pack','summer','氷嚢'],
+['arm','wear','summer','アームカバー'],
+['inner','wear','winter','防寒インナー(上下)'],
+['neck','wear','winter','ネックウォーマー'],
+['jacket','wear','winter','防寒ジャケット・ダウンベスト'],
+['mitten','wear','winter','移動用の防寒手袋'],
+['kairo','wear','winter','カイロ(貼る・ポケット用)','手を温めるとグリップが安定'],
+['hot','pack','winter','温かい飲み物(保温ボトル)'],
+['lip','pack','winter','リップクリーム'],
+['vest','pack','mid','脱ぎ着しやすいベスト・薄手の上着'],
+['rainwear','pack','rain','レインウェア上下'],
+['umbrella','pack','rain','傘'],
+['rglove','pack','rain','雨用グローブ・予備グローブ追加'],
+['towel3','pack','rain','タオルを多めに'],
+['rshoes','pack','rain','帰り用の靴'],
+['windbreak','pack','wind','防風ジャケット'],
+['capfit','wear','wind','飛ばされにくい帽子'],
+['layer','wear','cold','重ね着できる1枚','暖かくなったら脱ぐ'],
+['kairo2','wear','cold','カイロ(朝だけ用)'],
+['sunscreen','wear','sun','日焼け止め','出る前に塗る。塗り直し用はバッグへ'],
+['glass','wear','sun','サングラス']
+].map(a=>({id:a[0],g:a[1],c:a[2],t:a[3],n:a[4]||''}));
+const KEY='golfpack-v1';
+const m=new Date().getMonth()+1;
+let S={season:m>=6&&m<=9?'summer':(m>=11||m<=3?'winter':'mid'),wx:[],done:{},custom:[],memo:''};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S=Object.assign(S,s)}catch(e){}
+S.custom=(S.custom||[]).map(c=>({...c,g:c.g==='morn'||c.g==='wear'?'wear':'pack',c:c.c||'base'}));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const on=c=>c==='base'||c===S.season||S.wx.includes(c);
+const visible=()=>I.filter(i=>on(i.c)).concat(S.custom.filter(c=>on(c.c)).map(c=>({id:c.id,g:c.g,c:c.c,t:c.t,n:'自分で追加',my:1})));
+function render(){
+  $('season').innerHTML=SEASONS.map(([k,l])=>`<button class="opt" data-s="${k}" aria-pressed="${S.season===k}">${l}</button>`).join('');
+  $('wx').innerHTML=WX.map(([k,l])=>`<button class="opt" data-w="${k}" aria-pressed="${S.wx.includes(k)}">${l}</button>`).join('');
+  const v=visible();
+  $('groups').innerHTML=Object.keys(G).map(g=>{
+    const its=v.filter(i=>i.g===g);if(!its.length)return'';
+    const d=its.filter(i=>S.done[i.id]).length;
+    return `<section class="grp"><div class="gh"><h2>${G[g][0]}</h2><small>${d} / ${its.length}</small></div><ul class="list">`+
+    its.map(i=>`<li style="display:flex;align-items:center"><button class="it" role="checkbox" aria-checked="${!!S.done[i.id]}" data-id="${esc(i.id)}"><span class="box"></span><span class="tx"><span>${esc(i.t)}</span>${i.n?`<em>${esc(i.n)}</em>`:''}</span>${i.c!=='base'?`<span class="tag ${i.c}">${TAG[i.c]}</span>`:''}</button>${i.my?`<button class="del" data-del="${esc(i.id)}" aria-label="${esc(i.t)}を削除">×</button>`:''}</li>`).join('')+`</ul></section>`;
+  }).join('');
+  const total=v.length,done=v.filter(i=>S.done[i.id]).length;
+  $('done').textContent=done;
+  $('total').textContent=`/ ${total} 準備できた`+(done===total&&total?' ・ ナイスオン!':'');
+  const c=document.querySelector('.course').clientWidth;
+  $('ball').style.left=(14+(c-14-80)*(total?done/total:0))+'px';
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.s){S.season=t.dataset.s}
+  else if(t.dataset.w){const w=t.dataset.w;S.wx=S.wx.includes(w)?S.wx.filter(x=>x!==w):S.wx.concat(w)}
+  else if(t.dataset.id){S.done[t.dataset.id]=!S.done[t.dataset.id]}
+  else if(t.dataset.del){S.custom=S.custom.filter(c=>c.id!==t.dataset.del);delete S.done[t.dataset.del]}
+  else return;
+  save();render();
+});
+$('add').onclick=()=>{const t=$('newT').value.trim();if(!t)return;S.custom.push({id:'my'+Date.now(),g:$('newG').value,c:$('newC').value,t});$('newT').value='';save();render()};
+$('newT').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('add').click()}});
+$('memo').value=S.memo||'';
+$('memo').addEventListener('input',e=>{S.memo=e.target.value;save()});
+$('reset').onclick=()=>$('ask').classList.add('on');
+$('no').onclick=()=>$('ask').classList.remove('on');
+$('yes').onclick=()=>{S.done={};save();$('ask').classList.remove('on');render();window.scrollTo({top:0,behavior:'smooth'})};
+const ro=new ResizeObserver(render);ro.observe(document.querySelector('.course'));
+render();
+}
+</script>
+<script>
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
